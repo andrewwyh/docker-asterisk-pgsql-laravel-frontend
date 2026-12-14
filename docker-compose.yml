@@ -40,6 +40,12 @@ services:
 
     network_mode: host
 
+    environment:
+      PJSIP_PORT: "${PJSIP_PORT:-5061}"
+      PBX_PUBLIC_ADDRESS: "${PBX_PUBLIC_ADDRESS:-}"
+      RTP_START: "${RTP_START:-10000}"
+      RTP_END: "${RTP_END:-12000}"
+
     depends_on:
       postgres:
         condition: service_healthy
