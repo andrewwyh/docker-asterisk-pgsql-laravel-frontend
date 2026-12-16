@@ -18,6 +18,21 @@ docker compose version
 
 From the repo root, use `umask 077` before creating the two gitignored files below. Generate a password with `openssl rand -hex 32` and use the same value in both files.
 
+### Optional local Asterisk source
+
+With BuildKit, place the official release archive matching `ASTERISK_VERSION` in `asterisk/downloads/` before building. You can transfer it from another machine or resume a download from the repository root. For version 22.11.0 use
+
+```bash
+file=asterisk-22.11.0.tar.gz
+curl -fL --retry 3 -C - -o "asterisk/downloads/$file.part" \
+  "https://downloads.asterisk.org/pub/telephony/asterisk/releases/$file" &&
+  mv "asterisk/downloads/$file.part" "asterisk/downloads/$file"
+```
+
+The build uses the matching archive if present and downloads it otherwise. A damaged local archive fails the build. Replace it before retrying. Bundled dependencies may still need internet access.
+
+### Configuration
+
 **Root `.env`**
 
 ```dotenv
@@ -26,6 +41,10 @@ POSTGRES_IMAGE=postgres:17-bookworm
 POSTGRES_DB=asterisk
 POSTGRES_USER=asterisk
 POSTGRES_PASSWORD=REPLACE_WITH_GENERATED_PASSWORD
+PJSIP_PORT=5061
+PBX_PUBLIC_ADDRESS=
+RTP_START=10000
+RTP_END=12000
 ```
 
 **`asterisk/config/res_pgsql.conf`**
@@ -67,7 +86,11 @@ The host bind mount hides the XML documentation installed in the image. The `doc
 
 PostgreSQL initializes the Realtime schema and creates test routes `200` (echo) and `201` (playback) in `default` and `abc` on the first start with an empty data directory. Create or restore SIP accounts before registering phones.
 
-Allow UDP `5060` and the PBX's configured UDP RTP range from the phone network or VPN in the cloud and host firewalls. Asterisk's NAT example uses UDP `10000–20000`. If a cloud public IP maps to the VM's private IP, configure `local_net`, `external_signaling_address`, and `external_media_address` in `asterisk/config/pjsip.conf` for that topology. Once a phone is configured, use the following command to verify registration and dial `200` to verify two-way audio. [Asterisk PJSIP NAT guide](https://docs.asterisk.org/Configuration/Channel-Drivers/SIP/Configuring-res_pjsip/Configuring-res_pjsip-to-work-through-NAT/)
+The container generates the UDP transport included by `asterisk/config/pjsip.conf` at startup. It listens on all IPv4 interfaces on `PJSIP_PORT` (default `5061`, UDP). Set `PBX_PUBLIC_ADDRESS` in the root `.env` to advertise the same public IP for media and signaling. Leave it empty to omit both external address settings.
+
+Set `RTP_START` and `RTP_END` for the UDP media range (default 10000–12000). The container generates the settings included by `asterisk/config/rtp.conf`. Verify with `docker compose exec asterisk asterisk -rx "rtp show settings"`. Apply changes with `docker compose up -d --build asterisk`.
+
+Use the same UDP port on phones and allow it and the configured RTP range from the phone network or VPN in both firewalls. For NAT deployments that need `local_net`, add it to the transport in `asterisk/scripts/entrypoint.sh` and rebuild. Once a phone is configured, use the following command to verify registration and dial `200` to verify two-way audio. [Asterisk PJSIP NAT guide](https://docs.asterisk.org/Configuration/Channel-Drivers/SIP/Configuring-res_pjsip/Configuring-res_pjsip-to-work-through-NAT/)
 
 ```bash
 docker compose exec -T asterisk asterisk -rx 'pjsip show contacts'

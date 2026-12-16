@@ -35,11 +35,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /usr/src
 
-# Download Asterisk source
-RUN wget -O asterisk.tar.gz \
-    https://downloads.asterisk.org/pub/telephony/asterisk/releases/asterisk-${ASTERISK_VERSION}.tar.gz \
-    && tar xzf asterisk.tar.gz \
-    && rm asterisk.tar.gz
+# Prefer a host-provided release without storing the tarball in an image layer.
+RUN --mount=type=bind,source=downloads,target=/downloads \
+    set -eu; \
+    archive="asterisk-${ASTERISK_VERSION}.tar.gz"; \
+    if [ -f "/downloads/$archive" ]; then \
+        tar xzf "/downloads/$archive"; \
+    else \
+        wget -O "$archive" "https://downloads.asterisk.org/pub/telephony/asterisk/releases/$archive"; \
+        tar xzf "$archive"; \
+        rm "$archive"; \
+    fi; \
+    test -x "asterisk-${ASTERISK_VERSION}/configure"
 
 WORKDIR /usr/src/asterisk-${ASTERISK_VERSION}
 
@@ -98,5 +105,7 @@ USER asterisk:asterisk
 
 STOPSIGNAL SIGTERM
 
+COPY scripts/entrypoint.sh /usr/local/bin/asterisk-entrypoint.sh
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/asterisk-entrypoint.sh"]
 CMD ["asterisk", "-f", "-U", "asterisk", "-G", "asterisk", "-vvv"]
 
