@@ -12,10 +12,19 @@ INSERT INTO ps_endpoints (id, context, auth, outbound_auth, aors) VALUES
 ('100_xyz', 'xyz', 'auth-xyz,auth-shared', NULL, 'aor-xyz,aor-shared'),
 ('legacy-account', 'default', NULL, NULL, NULL);
 
+INSERT INTO ps_endpoints (id, context) VALUES
+('active_reg', 'reg'), ('expired_reg', 'reg'), ('missing_reg', 'reg');
+INSERT INTO ps_contacts (id, endpoint, expiration_time) VALUES
+('first', 'active_reg', extract(epoch FROM now())::bigint + 3600),
+('second', 'active_reg', extract(epoch FROM now())::bigint + 7200),
+('old', 'expired_reg', extract(epoch FROM now())::bigint - 60),
+('other', '100_xyz', extract(epoch FROM now())::bigint + 3600);
+
 CREATE ROLE fixture_reader LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
 GRANT CONNECT ON DATABASE realtime_fixture TO fixture_reader;
 GRANT USAGE ON SCHEMA public TO fixture_reader;
 GRANT SELECT (id, context, transport, auth, outbound_auth, aors, "allow", callerid) ON ps_endpoints TO fixture_reader;
 GRANT SELECT (id, auth_type, username, realm) ON ps_auths TO fixture_reader;
 GRANT SELECT (id, max_contacts, default_expiration, maximum_expiration, qualify_frequency) ON ps_aors TO fixture_reader;
+GRANT SELECT (endpoint, expiration_time) ON ps_contacts TO fixture_reader;
 ALTER ROLE fixture_reader SET default_transaction_read_only = on;

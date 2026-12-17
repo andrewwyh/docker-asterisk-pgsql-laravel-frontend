@@ -47,7 +47,21 @@ class TenantInventoryTest extends TestCase
     {
         $tenant = $this->signInToAbc();
         $this->get(route('tenants.inventory', [$tenant, 'endpoints']))->assertOk()
-            ->assertSee('100_abc')->assertDontSee('100_xyz')->assertDontSee('legacy-account');
+            ->assertSee('<td>100_abc</td><td>abc</td><td>no</td>', false)->assertDontSee('100_xyz')->assertDontSee('legacy-account');
+    }
+
+    public function test_registered_requires_an_unexpired_contact_for_this_endpoint(): void
+    {
+        $tenant = Tenant::factory()->create(['context' => 'reg']);
+        $response = $this->actingAs(User::factory()->create(['is_platform_admin' => true]))
+            ->get(route('tenants.inventory', [$tenant, 'endpoints']))->assertOk()
+            ->assertSee('<th>Id</th><th>Context</th><th>Registered</th><th>Transport</th>', false)
+            ->assertSee('<td>active_reg</td><td>reg</td><td>yes</td>', false)
+            ->assertSee('<td>expired_reg</td><td>reg</td><td>no</td>', false)
+            ->assertSee('<td>missing_reg</td><td>reg</td><td>no</td>', false)
+            ->assertDontSee('100_xyz');
+
+        $this->assertSame(1, substr_count($response->getContent(), '<td>active_reg</td>'));
     }
 
     public function test_auths_resolve_inbound_and_outbound_lists_without_exposing_credentials_or_shared_records(): void

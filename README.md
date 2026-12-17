@@ -149,6 +149,9 @@ GRANT SELECT (id, auth_type, username, realm)
 GRANT SELECT (id, max_contacts, default_expiration, maximum_expiration, qualify_frequency)
     ON public.ps_aors TO laravel_readonly;
 
+GRANT SELECT (endpoint, expiration_time)
+    ON public.ps_contacts TO laravel_readonly;
+
 ALTER ROLE laravel_readonly SET default_transaction_read_only = on;
 \q
 ```
