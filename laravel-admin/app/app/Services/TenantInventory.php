@@ -18,6 +18,16 @@ class TenantInventory
     public function paginate(Tenant $tenant, string $resource, bool $showPasswords = false): LengthAwarePaginator
     {
         $query = $this->query($tenant, $resource, $showPasswords ? 'asterisk_write' : 'asterisk');
+        if ($resource === 'endpoints') {
+            $query->selectRaw(<<<'SQL'
+                CASE WHEN EXISTS (
+                    SELECT 1 FROM ps_contacts AS c
+                    WHERE c.endpoint = ps_endpoints.id
+                      AND c.expiration_time > EXTRACT(EPOCH FROM CURRENT_TIMESTAMP)
+                ) THEN 'yes' ELSE 'no' END AS registered
+                SQL);
+        }
+
         if ($showPasswords) {
             $query->addSelect('password');
         }
