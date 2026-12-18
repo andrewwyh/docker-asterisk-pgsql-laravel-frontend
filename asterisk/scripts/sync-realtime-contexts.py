@@ -38,7 +38,7 @@ ROLLBACK;
 '''
     output = command(['docker', 'compose', 'exec', '-T', 'postgres', 'sh', '-c',
                       'psql -X -qAt -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1'], query)
-    contexts = sorted(set(output.splitlines()))
+    contexts = sorted({c for c in output.splitlines() if not re.fullmatch(r'sip_in_[0-9]+', c)})
     if any(not re.fullmatch(r'[a-z][a-z0-9-]{0,39}', context) for context in contexts):
         raise RuntimeError('An unsupported context name was found; configuration was not changed.')
     if set(contexts) & {'general', 'globals'}:
