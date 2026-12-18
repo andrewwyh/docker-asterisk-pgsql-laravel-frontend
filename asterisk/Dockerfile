@@ -101,6 +101,11 @@ RUN mkdir -p \
 
 WORKDIR /var/lib/asterisk
 
+# PostgreSQL client for the local SIP deployment worker.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3-psycopg \
+    && rm -rf /var/lib/apt/lists/*
+
 USER asterisk:asterisk
 
 STOPSIGNAL SIGTERM

@@ -263,7 +263,7 @@ class PjsipManagementTest extends TestCase
             $setup->table('ps_contacts')->where('endpoint', $id)->delete();
             $setup->table('extensions')->insert(['context' => 'abc', 'exten' => '201', 'priority' => 1, 'app' => 'Dial', 'appdata' => 'PJSIP/'.$id]);
             $this->delete(route('pjsip.destroy', [$this->tenant, 'endpoints', $id]), $this->deleteInput('endpoints', $id))->assertSessionHasErrors('operation');
-            $setup->table('extensions')->where('context', 'abc')->delete();
+            $setup->table('extensions')->where('context', 'abc')->where('exten', '201')->delete();
             $setup->table('ps_endpoint_id_ips')->insert(['id' => 'fixture-identify', 'endpoint' => $id]);
             $this->delete(route('pjsip.destroy', [$this->tenant, 'endpoints', $id]), $this->deleteInput('endpoints', $id))->assertSessionHasErrors('operation');
             $setup->table('ps_endpoint_id_ips')->where('id', 'fixture-identify')->delete();

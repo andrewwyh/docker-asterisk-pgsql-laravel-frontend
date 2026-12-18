@@ -8,6 +8,7 @@
 <div class="actions">@foreach (['endpoints' => 'Endpoints', 'auths' => 'Authentication', 'aors' => 'AORs'] as $resource => $label)<a class="button secondary" href="{{ route('tenants.inventory', [$tenant, $resource]) }}">{{ $label }}</a>@endforeach</div>
 <p class="muted">Use the dialplan page to provision local routes. Newly introduced contexts also require synchronization on the PBX host. Registering a workspace changes administration metadata only.</p>
 </section>
+<section class="panel"><h2>SIP trunks and routing</h2><div class="actions">@foreach (["trunks" => "SIP Trunks", "inbound" => "Inbound Routes", "outbound" => "Outbound Routes"] as $key => $label)<a class="button secondary" href="{{ route("sip.index", [$tenant, $key]) }}">{{ $label }}</a>@endforeach</div></section>
 <section class="panel"><h2>Dialplan</h2><p>Manage tenant-local routes and test numbers.</p><a class="button secondary" href="{{ route('dialplan.index', $tenant) }}">Open dialplan</a></section>
 <section class="panel"><h2>Phones</h2><p>Provision Flyingvoice handsets assigned to this context.</p><a class="button secondary" href="{{ route('tenants.phones.index', $tenant) }}">Open phones</a></section>
 @can('update', $tenant)

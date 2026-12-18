@@ -18,6 +18,7 @@ services:
       LOG_CHANNEL: stderr
     volumes:
       - application-data:/var/lib/laravel
+      - ../data/sip-control:/run/sip-control:ro
     networks: [admin]
 
   web:

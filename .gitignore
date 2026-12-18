@@ -13,3 +13,6 @@ asterisk/config/realtime-contexts.conf
 # Local Asterisk release archives
 /asterisk/downloads/*
 !/asterisk/downloads/.gitkeep
+
+# Private SIP provider test credentials
+/.env.sip-test
