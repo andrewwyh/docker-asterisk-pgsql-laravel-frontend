@@ -59,12 +59,33 @@ For an existing database apply the idempotent metadata migration with the databa
 docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < postgres/init/03-sip-realtime.sql
 ```
 
-Use the base Compose file. Retire the previous test overlay before activation. Set `SIP_APPLY_ENABLED=true` in the root .env for the local Laravel button. Create the control directory before starting Laravel. It holds a private Unix socket and a status report. The socket checks the www-data UID (33). The Asterisk image uses UID 999. Use a trusted host with matching container IDs.
+### Connect Laravel to the SIP worker
+
+The Asterisk container uses host networking. Set the following in the PBX root `.env` and separately in `laravel-admin/.env` on the admin host. Use the same reachable private or Tailscale IPv4 address and port in both. Allow inbound TCP on that port only from the admin host. Keep both clocks synchronized for certificate and status checks.
+
+```dotenv
+PBX_PRIVATE_BIND_ADDRESS=100.101.102.103
+SIP_APPLY_PORT=5000
+```
+
+On the PBX host, generate a dedicated self-signed certificate and token once in a new directory. If Compose already created an empty data/sip-tls mount, remove the empty directory with `sudo rmdir data/sip-tls` first. The key is owned by the Asterisk container user (UID 999).
 
 ```sh
-mkdir -p data/sip-control
-sudo chown 999:999 data/sip-control
-chmod 755 data/sip-control
+sudo sh asterisk/scripts/create-sip-tls.sh data/sip-tls
+```
+
+Set `SIP_APPLY_TOKEN` in both ignored env files to the same value from `data/sip-tls/token` using a secure transfer. Set `SIP_APPLY_ENABLED=true` only in the PBX root env file. Keep the key on the PBX. Securely copy **only cert.pem** into `laravel-admin/sip-tls/cert.pem` on the admin host. For a single host run from the repository root
+
+```sh
+mkdir -p laravel-admin/sip-tls
+cp data/sip-tls/cert.pem laravel-admin/sip-tls/
+```
+
+Laravel verifies the worker certificate using the fixed TLS name `sip-worker` and the local certificate copy. Rotate both copies before expiry (825 days). Both status and apply requests send the token line followed by one JSON line over TLS. The worker acknowledges acceptance before performing deployment. The UI polls for the result. A missing certificate, invalid token or unreachable worker leaves the UI offline. Saving settings remains available.
+
+Rebuild and recreate the admin app on its host with `docker compose -f laravel-admin/compose.yml up -d --build app`. On the PBX host use the same Compose files as your existing deployment, including the remote overlay if used for PostgreSQL.
+
+```sh
 docker compose build asterisk
 docker compose exec asterisk asterisk -rx 'core show channels count'
 # Replace the container only when idle to load the new mappings.
@@ -80,7 +101,7 @@ docker compose -f laravel-admin/compose.yml exec -T app admin-entrypoint php art
 
 Select **Apply Changes** on the tenant's SIP pages. Tenant administrators can publish when all pending edits are their own tenant's. A platform administrator must publish pending changes across tenants. Refresh the page after another administrator saves changes. The worker checks registration status every ten seconds.
 
-For a separate admin host pipe the export over SSH to the trusted PBX host running `python3 asterisk/scripts/sip-managed.py install` from the PBX repository. The export contains plaintext credentials. Never print or retain the export. Pipe the PBX command `python3 asterisk/scripts/sip-managed.py status` back to `docker compose -f laravel-admin/compose.yml exec -T app admin-entrypoint php artisan sip:status` for a snapshot. This setup does not expose the local socket across the network.
+The same button works across hosts. Keep the existing private PostgreSQL connection configured for Laravel validation. The CLI export contains plaintext credentials. Never print or retain it.
 
 ## Verification and recovery
 

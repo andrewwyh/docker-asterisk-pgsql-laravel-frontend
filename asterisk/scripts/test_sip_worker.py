@@ -1,6 +1,8 @@
 """Run in the PBX image with python3 -m unittest test_sip_worker."""
+import io
+import json
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import sip_store as store
 import sip_worker as worker
 
@@ -42,3 +44,36 @@ class DeploymentTest(TestCase):
         rows['ps_endpoints'].append({'id':'100_abc'})
         with self.assertRaises(ValueError):
             store.index(rows)
+
+
+class ProtocolTest(TestCase):
+    def request(self, payload, result='ready', token=b'x' * 64):
+        client = Mock()
+        client.makefile.return_value = io.BytesIO(token + b'\n' + payload + b'\n')
+        bundle = worker.accept(client, {'result': result}, b'x' * 64)
+        return bundle, client.sendall
+
+    def test_wrong_token_denies_status_and_apply(self):
+        for payload in (b'{"action":"status"}', b'{"revision":1}'):
+            bundle, send = self.request(payload, token=b'y' * 64)
+            self.assertIsNone(bundle)
+            send.assert_not_called()
+
+    def test_status_available_during_deployment(self):
+        bundle, send = self.request(b'{"action":"status"}', 'applying')
+        self.assertIsNone(bundle)
+        self.assertEqual(json.loads(send.call_args.args[0]), {'result': 'applying'})
+
+    def test_apply_ack_and_busy(self):
+        data = {'revision': 1, 'rows': {table: [] for table in store.TABLES}}
+        raw = json.dumps(data).encode()
+        bundle, send = self.request(raw)
+        self.assertEqual(bundle, data)
+        send.assert_called_once_with(b'accepted\n')
+        bundle, send = self.request(raw, 'applying')
+        self.assertIsNone(bundle)
+        send.assert_called_once_with(b'busy\n')
+
+    def test_oversized_request(self):
+        with self.assertRaises(ValueError):
+            self.request(b' ' * 1048576)

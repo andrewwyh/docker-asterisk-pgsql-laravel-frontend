@@ -1,10 +1,13 @@
 """Apply a trusted, typed Realtime export to the local PBX."""
+from concurrent.futures import ThreadPoolExecutor
+import ipaddress
+import hmac
 import json
 import os
 from pathlib import Path
 import re
 import socket
-import struct
+import ssl
 import subprocess
 import sys
 import time
@@ -12,7 +15,6 @@ import time
 import sip_store as store
 
 BASE = Path('/var/lib/asterisk/sip-managed')
-CONTROL = Path('/run/sip-control')
 CONTEXTS = BASE / 'inbound.conf'
 
 
@@ -38,11 +40,7 @@ def report(result):
         states = registrations()
     except (OSError, subprocess.SubprocessError):
         states = {}
-    data = dict(revision=revision, result=result, states=states, checked=int(time.time()))
-    tmp = CONTROL / 'report.tmp'
-    tmp.write_text(json.dumps(data))
-    tmp.chmod(0o644)
-    tmp.replace(CONTROL / 'report.json')
+    return dict(revision=revision, result=result, states=states, checked=int(time.time()))
 
 
 def contexts(db):
@@ -124,48 +122,83 @@ def deploy(bundle, check=False):
             return 'rolled_back'
 
 
-def accept(connection):
-    uid = struct.unpack('3i', connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1]
-    if uid != 33:
-        return None
-    connection.settimeout(4)
-    raw = connection.makefile('rb').readline(1048577)
-    if len(raw) > 1048576:
-        raise ValueError('size')
+def accept(connection, status, token):
+    with connection.makefile('rb') as stream:
+        if not hmac.compare_digest(stream.readline(258), token + b'\n'):
+            return None
+        raw = stream.readline(1048577)
+    if len(raw) > 1048576 or not raw.endswith(b'\n'):
+        raise ValueError('frame')
     bundle = json.loads(raw)
-    if not isinstance(bundle['revision'], int):
+    if bundle == {'action': 'status'}:
+        connection.sendall(json.dumps(status).encode() + b'\n')
+        return None
+    if status['result'] in ('applying', 'offline'):
+        connection.sendall(b'busy\n')
+        return None
+    if type(bundle['revision']) is not int:
         raise ValueError('manifest')
     store.index(bundle['rows'])
-    report('applying')
     connection.sendall(b'accepted\n')
     return bundle
 
 
+def refresh(bundle, result):
+    if bundle:
+        try:
+            result = deploy(bundle)
+        except Exception as error:
+            print('SIP deployment:', type(error).__name__, file=sys.stderr, flush=True)
+            result = 'error'
+    return report(result)
+
+
+def serve(server, context, token):
+    # Only the listener updates the snapshot. Slow PBX checks run off-thread.
+    status = {'result': 'offline'}
+    server.settimeout(0.5)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        pending = executor.submit(refresh, None, 'ready')
+        while True:
+            if pending and pending.done():
+                try:
+                    status = pending.result()
+                except Exception as error:
+                    print('SIP report:', type(error).__name__, file=sys.stderr, flush=True)
+                    status = {'result': 'offline'}
+                pending = None
+                next_check = time.monotonic() + 10
+            if pending is None and time.monotonic() >= next_check:
+                pending = executor.submit(refresh, None, status['result'] if status['result'] != 'offline' else 'ready')
+            try:
+                client, _ = server.accept()
+            except socket.timeout:
+                continue
+            try:
+                with client:
+                    client.settimeout(4)
+                    with context.wrap_socket(client, server_side=True) as connection:
+                        bundle = accept(connection, status, token)
+            except (OSError, ValueError, TypeError, KeyError, RecursionError):
+                continue
+            if bundle:
+                status = dict(status, result='applying', checked=int(time.time()))
+                pending = executor.submit(refresh, bundle, None)
+
+
 def main():
     os.umask(0o077)
-    path = CONTROL / 'apply.sock'
-    path.unlink(missing_ok=True)
-    result = 'ready'
-    with socket.socket(socket.AF_UNIX) as server:
-        server.bind(str(path))
-        path.chmod(0o666)  # Only www-data is authorized via SO_PEERCRED.
-        server.listen(2)
-        server.settimeout(10)
-        while True:
-            try:
-                report(result)
-                try:
-                    connection, _ = server.accept()
-                except socket.timeout:
-                    continue
-                with connection:
-                    bundle = accept(connection)
-                if bundle:
-                    result = deploy(bundle)
-            except Exception as error:
-                print('SIP worker:', type(error).__name__, file=sys.stderr, flush=True)
-                result = 'error'
-                time.sleep(1)
+    address = ipaddress.IPv4Address(os.environ['PBX_PRIVATE_BIND_ADDRESS'])
+    port = int(os.getenv('SIP_APPLY_PORT', '5000'))
+    if address.is_unspecified or not 1 <= port <= 65535:
+        raise ValueError('Invalid SIP worker address or port')
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain('/run/sip-tls/cert.pem', '/run/sip-tls/key.pem')
+    token = os.environ['SIP_APPLY_TOKEN'].encode()
+    if not re.fullmatch(rb'[!-~]{32,256}', token):
+        raise ValueError('Invalid SIP_APPLY_TOKEN')
+    with socket.create_server((str(address), port)) as server:
+        serve(server, context, token)
 
 
 if __name__ == '__main__':

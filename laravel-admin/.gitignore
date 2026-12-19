@@ -3,3 +3,4 @@
 !/.env.example
 *.sqlite
 *.sqlite-*
+/sip-tls/
