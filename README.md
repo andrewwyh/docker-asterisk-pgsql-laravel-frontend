@@ -260,3 +260,7 @@ For phone profile downloads or the handset **Reboot** button, follow the [phone 
 - **Laravel.** Stop the admin app for a consistent final backup. Restore `database.sqlite` and `app-key` together into the target `application-data` volume. The key is required to decrypt stored phone profiles. Run `docker compose run --rm app initialize` in `laravel-admin` after restoring the volume and before starting the app.
 - **Asterisk.** Transfer any required runtime files under `data/asterisk/`, including recordings, voicemail, and custom sounds. Preserve the runtime user permissions. Recreate or securely transfer the gitignored config and environment files, update host-specific addresses, and regenerate the Realtime contexts.
 - **Cutover.** Pause writes for the final backup and restore. Verify admin login, SIP registration, two-way audio, and any phone provisioning you use on the new VM before switching DNS or handset settings.
+
+## SIP trunks and routes
+
+See [tenant trunk management and PBX deployment](docs/sip-trunks.md#laravel-management-and-activation) for registration, route configuration and activation.

@@ -39,8 +39,14 @@ services:
     restart: unless-stopped
 
     network_mode: host
+    entrypoint: ["/bin/sh", "/opt/start-managed.sh"]
+    command: ["asterisk", "-f", "-U", "asterisk", "-G", "asterisk", "-vvv"]
 
     environment:
+      SIP_APPLY_ENABLED: "${SIP_APPLY_ENABLED:-false}"
+      PBX_PRIVATE_BIND_ADDRESS: "${PBX_PRIVATE_BIND_ADDRESS:-}"
+      SIP_APPLY_PORT: "${SIP_APPLY_PORT:-5000}"
+      SIP_APPLY_TOKEN: "${SIP_APPLY_TOKEN:-}"
       PJSIP_PORT: "${PJSIP_PORT:-5061}"
       PBX_PUBLIC_ADDRESS: "${PBX_PUBLIC_ADDRESS:-}"
       RTP_START: "${RTP_START:-10000}"
@@ -52,6 +58,10 @@ services:
 
     volumes:
       - ./asterisk/config:/etc/asterisk
+      - ./asterisk/scripts/start-managed.sh:/opt/start-managed.sh:ro
+      - ./asterisk/scripts/sip_worker.py:/opt/sip_worker.py:ro
+      - ./asterisk/scripts/sip_store.py:/opt/sip_store.py:ro
+      - ./data/sip-tls:/run/sip-tls:ro
       - ./data/asterisk/log:/var/log/asterisk
       - ./data/asterisk/spool:/var/spool/asterisk
       - ./data/asterisk/lib:/var/lib/asterisk

@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DialplanController;
 use App\Http\Controllers\PhoneController;
 use App\Http\Controllers\PjsipController;
+use App\Http\Controllers\SipController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\TenantInventoryController;
 use App\Http\Controllers\TenantMemberController;
@@ -20,6 +21,12 @@ Route::middleware('guest')->group(function (): void {
 });
 Route::middleware('auth')->group(function (): void {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::prefix('/tenants/{tenant}/sip/{page}')->whereIn('page', ['trunks', 'inbound', 'outbound'])->group(function () {
+        Route::get('/', [SipController::class, 'index'])->name('sip.index');
+        Route::post('/apply', [SipController::class, 'apply'])->middleware('throttle:10,1')->name('sip.apply');
+        Route::post('/', [SipController::class, 'save'])->name('sip.save');
+        Route::delete('/{id}', [SipController::class, 'destroy'])->whereNumber('id')->name('sip.destroy');
+    });
     Route::resource('tenants', TenantController::class)->only(['index', 'create', 'store', 'show', 'update']);
     Route::post('/tenants/{tenant}/members', [TenantMemberController::class, 'store'])->name('tenants.members.store');
     Route::delete('/tenants/{tenant}/members/{user}', [TenantMemberController::class, 'destroy'])->name('tenants.members.destroy');
