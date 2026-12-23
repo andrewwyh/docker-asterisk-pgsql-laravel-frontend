@@ -68,3 +68,15 @@ services:
 
     stop_grace_period: 30s
 
+  asterisk-log-rotate:
+    image: local/asterisk:${ASTERISK_VERSION}
+    container_name: asterisk-log-rotate
+    restart: unless-stopped
+    user: "0:0"
+    depends_on:
+      - asterisk
+    entrypoint: ["/bin/sh", "/usr/local/bin/monthly-log-rotate.sh"]
+    volumes:
+      - ./data/asterisk/log:/var/log/asterisk
+      - ./asterisk/scripts/monthly-log-rotate.sh:/usr/local/bin/monthly-log-rotate.sh:ro
+
