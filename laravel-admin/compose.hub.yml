@@ -1,0 +1,7 @@
+services:
+  app:
+    platform: ${DOCKER_DEFAULT_PLATFORM:-linux/amd64}
+    image: "${DOCKERHUB_USERNAME:-andrewwyh}/asterisk-admin:${IMAGE_TAG:?Set IMAGE_TAG}"
+  web:
+    platform: ${DOCKER_DEFAULT_PLATFORM:-linux/amd64}
+    image: "${DOCKERHUB_USERNAME:-andrewwyh}/asterisk-admin-web:${IMAGE_TAG:?Set IMAGE_TAG}"

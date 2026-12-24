@@ -2,6 +2,8 @@
 
 This guide runs both Compose projects on one Linux VM. The root project runs the Asterisk PBX and its Realtime PostgreSQL database. The `laravel-admin` project runs the admin UI and stores its own accounts and settings in SQLite. For an existing installation, plan the [migration](#move-an-existing-installation) before creating accounts or registering phones on the new host.
 
+For prebuilt production images, follow the [Docker Hub release guide](docs/docker-hub.md).
+
 ## 1. Prepare the VM
 
 Install Git, Python 3, Docker Engine, and Docker Compose v2.24 or newer. Use persistent storage for the PBX runtime files and both databases. If the GitHub repository is private, configure GitHub access on the VM before cloning. The command below checks out the branch containing this guide. For a later deployment, select the release or branch you intend to run. [Docker Engine installation on Ubuntu](https://docs.docker.com/engine/install/ubuntu/)

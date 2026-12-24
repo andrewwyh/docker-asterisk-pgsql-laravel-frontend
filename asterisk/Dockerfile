@@ -111,6 +111,8 @@ USER asterisk:asterisk
 
 STOPSIGNAL SIGTERM
 
+COPY scripts/start-managed.sh scripts/sip_worker.py scripts/sip_store.py /opt/
+COPY scripts/monthly-log-rotate.sh /usr/local/bin/monthly-log-rotate.sh
 COPY scripts/entrypoint.sh /usr/local/bin/asterisk-entrypoint.sh
 ENTRYPOINT ["/bin/sh", "/usr/local/bin/asterisk-entrypoint.sh"]
 CMD ["asterisk", "-f", "-U", "asterisk", "-G", "asterisk", "-vvv"]
