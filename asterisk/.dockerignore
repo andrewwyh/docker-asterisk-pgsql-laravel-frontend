@@ -1,0 +1,12 @@
+**
+!downloads/
+downloads/*
+!downloads/.gitkeep
+!downloads/asterisk-*.tar.gz
+!scripts/
+scripts/*
+!scripts/entrypoint.sh
+!scripts/monthly-log-rotate.sh
+!scripts/start-managed.sh
+!scripts/sip_worker.py
+!scripts/sip_store.py
