@@ -1,0 +1,16 @@
+[DEFAULT]
+; Use polling because the log is a bind mount shared with another container.
+backend = polling
+; Apply bans through the host kernel's nftables firewall.
+banaction = nftables-multiport
+action = %(action_)s
+
+[asterisk-security]
+enabled = true
+filter = asterisk-security
+logpath = /var/log/asterisk/security.log
+port = 5061
+protocol = udp
+
+[sshd]
+enabled = false
