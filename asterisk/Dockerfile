@@ -1,5 +1,5 @@
 
-FROM debian:trixie
+FROM debian:trixie AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG ASTERISK_VERSION=22.11.0
@@ -78,6 +78,23 @@ RUN make -j$(nproc) \
     && make install \
     && ldconfig
 
+# Only ship installed artifacts, leaving build tools and test keys in the builder.
+FROM debian:trixie
+ARG ASTERISK_VERSION=22.11.0
+ENV ASTERISK_VERSION=${ASTERISK_VERSION}
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates libcurl4t64 libedit2 libogg0 libpq5 libspandsp2t64 \
+    libsqlite3-0 libsrtp2-1 libssl3t64 liburiparser1 libuuid1 \
+    libvorbisenc2 libvorbisfile3 libxml2 python3-psycopg \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /usr/sbin/asterisk /usr/sbin/asterisk
+COPY --from=builder /usr/lib/libasterisk*.so* /usr/lib/
+COPY --from=builder /usr/lib/asterisk/ /usr/lib/asterisk/
+COPY --from=builder /var/lib/asterisk/ /var/lib/asterisk/
+RUN ldconfig && asterisk -V
+
 # Create Asterisk user
 RUN groupadd --system asterisk \
     && useradd --system \
@@ -102,15 +119,12 @@ RUN mkdir -p \
 
 WORKDIR /var/lib/asterisk
 
-# PostgreSQL client for the local SIP deployment worker.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3-psycopg \
-    && rm -rf /var/lib/apt/lists/*
-
 USER asterisk:asterisk
 
 STOPSIGNAL SIGTERM
 
+COPY scripts/start-managed.sh scripts/sip_worker.py scripts/sip_store.py /opt/
+COPY scripts/monthly-log-rotate.sh /usr/local/bin/monthly-log-rotate.sh
 COPY scripts/entrypoint.sh /usr/local/bin/asterisk-entrypoint.sh
 ENTRYPOINT ["/bin/sh", "/usr/local/bin/asterisk-entrypoint.sh"]
 CMD ["asterisk", "-f", "-U", "asterisk", "-G", "asterisk", "-vvv"]

@@ -1,0 +1,18 @@
+services:
+  asterisk:
+    platform: ${DOCKER_DEFAULT_PLATFORM:-linux/amd64}
+    image: &pbx "${DOCKERHUB_USERNAME:-andrewwyh}/asterisk-pbx:${IMAGE_TAG:?Set IMAGE_TAG}"
+    volumes: !override
+      - ./asterisk/config:/etc/asterisk
+      - ./data/sip-tls:/run/sip-tls:ro
+      - ./data/asterisk/log:/var/log/asterisk
+      - ./data/asterisk/spool:/var/spool/asterisk
+      - ./data/asterisk/lib:/var/lib/asterisk
+  asterisk-log-rotate:
+    platform: ${DOCKER_DEFAULT_PLATFORM:-linux/amd64}
+    image: *pbx
+    volumes: !override
+      - ./data/asterisk/log:/var/log/asterisk
+  fail2ban:
+    platform: ${DOCKER_DEFAULT_PLATFORM:-linux/amd64}
+    image: "${DOCKERHUB_USERNAME:-andrewwyh}/asterisk-fail2ban:${IMAGE_TAG:?Set IMAGE_TAG}"
