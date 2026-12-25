@@ -10,10 +10,7 @@ export IMAGE_TAG="${2:?Missing image tag}"
 scope=${3:-all}
 case "$scope" in all|pbx|admin) ;; *) usage ;; esac
 pbx() {
-    if [ "${PBX_REMOTE:-false}" = true ]; then
-        set -- -f docker-compose.remote.yml "$@"
-    fi
-    docker compose -f docker-compose.yml -f docker-compose.hub.yml "$@"
+    docker compose -f compose.yml -f compose.hub.yml "$@"
 }
 admin() {
     (cd laravel-admin && docker compose -f compose.yml -f compose.hub.yml "$@")

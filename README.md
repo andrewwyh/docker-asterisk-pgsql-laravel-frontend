@@ -37,7 +37,10 @@ The build uses the matching archive if present and downloads it otherwise. A dam
 
 **Root `.env`**
 
+Set `PBX_PRIVATE_BIND_ADDRESS` to a private or Tailscale IPv4 address assigned to the PBX host. Restrict TCP 5432 to the admin host before starting PostgreSQL. Local builds use `compose.yml` and require no `IMAGE_TAG`.
+
 ```dotenv
+PBX_PRIVATE_BIND_ADDRESS=
 ASTERISK_VERSION=22.11.0
 POSTGRES_IMAGE=postgres:17-bookworm
 POSTGRES_DB=asterisk
@@ -192,11 +195,11 @@ ALTER ROLE laravel_readonly SET default_transaction_read_only = on;
 Set `PBX_PRIVATE_BIND_ADDRESS` in the root `.env` to a private IP on the PBX host that the admin container can reach. Run `tailscale ip -4` on the PBX host if you use its Tailscale address. Restrict TCP `5432` to the admin connection path. From the repo root, apply the private publication and check the port mappings.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.remote.yml up -d --no-deps postgres
-docker compose -f docker-compose.yml -f docker-compose.remote.yml ps postgres
+docker compose up -d --no-deps postgres
+docker compose ps postgres
 ```
 
-PostgreSQL may be recreated. The `PORTS` column should show both the loopback and private IP on port `5432`. Use both root Compose files for subsequent PBX operations to retain the private binding.
+PostgreSQL may be recreated. The `PORTS` column should show both the loopback and private IP on port `5432`.
 
 Update `laravel-admin/.env` with the private IP you just used, the database name, and the password you set for `laravel_readonly`.
 
@@ -222,7 +225,7 @@ Enable either feature independently. Keep the inventory login from section 3 con
 Open `psql` as the PBX database owner.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.remote.yml exec postgres \
+docker compose exec postgres \
   sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
@@ -241,7 +244,7 @@ CREATE ROLE laravel_dialplan_writer LOGIN;
 Apply the [PJSIP writer grants](laravel-admin/database/pjsip-writer-grants.sql).
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.remote.yml exec -T postgres \
+docker compose exec -T postgres \
   sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v writer_role=laravel_pjsip_writer --single-transaction -f -' \
   < laravel-admin/database/pjsip-writer-grants.sql
 ```
@@ -261,7 +264,7 @@ REALTIME_WRITE_DB_PASSWORD='YOUR_PJSIP_WRITER_PASSWORD'
 Apply the [dialplan grants](laravel-admin/database/dialplan-grants.sql). If your inventory role has a different name, substitute it in `reader_role=`.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.remote.yml exec -T postgres \
+docker compose exec -T postgres \
   sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v reader_role=laravel_readonly -v dialplan_role=laravel_dialplan_writer --single-transaction -f -' \
   < laravel-admin/database/dialplan-grants.sql
 ```

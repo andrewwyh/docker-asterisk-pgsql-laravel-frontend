@@ -83,7 +83,7 @@ cp data/sip-tls/cert.pem laravel-admin/sip-tls/
 
 Laravel verifies the worker certificate using the fixed TLS name `sip-worker` and the local certificate copy. Rotate both copies before expiry (825 days). Both status and apply requests send the token line followed by one JSON line over TLS. The worker acknowledges acceptance before performing deployment. The UI polls for the result. A missing certificate, invalid token or unreachable worker leaves the UI offline. Saving settings remains available.
 
-Rebuild and recreate the admin app on its host with `docker compose -f laravel-admin/compose.yml up -d --build app`. On the PBX host use the same Compose files as your existing deployment, including the remote overlay if used for PostgreSQL.
+Rebuild and recreate the admin app on its host with `docker compose -f laravel-admin/compose.yml up -d --build app`. On the PBX host run these commands from the repository root for local builds. For Docker Hub deployments, use the [release guide](docker-hub.md) to deploy the updated images when idle.
 
 ```sh
 docker compose build asterisk
