@@ -15,9 +15,10 @@ services:
       - ./data/postgres:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
 
-    # Expose PostgreSQL only on the host loopback interface.
+    # Expose PostgreSQL on loopback and the private PBX interface.
     ports:
       - "127.0.0.1:5432:5432"
+      - "${PBX_PRIVATE_BIND_ADDRESS:?Set the PBX host private or Tailscale IP}:5432:5432"
 
     healthcheck:
       test:

@@ -58,15 +58,25 @@ tag=$(git rev-parse --short=12 HEAD)
 ```
 
 Append `pbx` or `admin` to any command to select one project on split hosts.
-For the private PostgreSQL port, export `PBX_REMOTE=true` and configure
-`PBX_PRIVATE_BIND_ADDRESS` as in the README. Use the same setting for every deploy.
-Deployment pulls all selected images (including upstream PostgreSQL for the PBX)
-before starting containers with builds disabled. Keep using the release script
-for updates since plain Compose commands use the development configuration.
+Set `PBX_PRIVATE_BIND_ADDRESS` in the root `.env` to the private or Tailscale
+IPv4 address assigned to the PBX host. Both modes publish PostgreSQL on this
+address and loopback.
+
+For manual Hub deployments set `IMAGE_TAG` in the root `.env` or export it
+in your shell. After first-time setup, run these commands from the repo root.
+
+```sh
+docker compose -f compose.yml -f compose.hub.yml pull
+docker compose -f compose.yml -f compose.hub.yml up -d --no-build
+```
+
+Use both files for subsequent Hub deployments. Plain `docker compose up -d`
+selects local images. The release script supplies the tag and both files
+automatically, pulls the images and starts containers with builds disabled.
 
 For first setup, follow the README with these substitutions. Export `IMAGE_TAG="$tag"`.
-In the root use `docker compose -f docker-compose.yml -f docker-compose.hub.yml`
-and in laravel-admin use `docker compose -f compose.yml -f compose.hub.yml`.
+Use `docker compose -f compose.yml -f compose.hub.yml` in both the repository
+root and the `laravel-admin` directory.
 Replace build steps with `pull`, use `andrewwyh/asterisk-pbx:$IMAGE_TAG` for
 the XML documentation copy, and add `--no-build` to up commands. Complete
 the directory ownership and Laravel initialization steps before starting services.

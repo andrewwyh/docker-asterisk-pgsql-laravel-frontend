@@ -25,7 +25,7 @@ The default connection, user model, and existing migrations are pinned to SQLite
 
 The separately named `asterisk` connection uses REALTIME_DB_HOST as a DNS name or IP address. Set REALTIME_DB_PORT, REALTIME_DB_DATABASE, REALTIME_DB_USERNAME, REALTIME_DB_PASSWORD, and REALTIME_DB_SSLMODE privately in `.env`. The deployed connection must use the PBX host's reachable private/Tailscale address, not a Docker service name. The dashboard checks the read-only inventory connection only when REALTIME_ENABLED=true; failures display a generic status rather than connection details.
 
-The application requests read-only PostgreSQL sessions with a three-second statement timeout. This is a guardrail, not a substitute for database privileges: use a restricted role, never the PBX superuser. The optional PBX-side `docker-compose.remote.yml` adds a private interface publication while retaining loopback access. A restricted reader role must have CONNECT on the PBX database, USAGE on public, and column-level SELECT on only the inventory fields of ps_endpoints, ps_auths, ps_aors, and ps_contacts (endpoint and expiration_time only). Existing installations must grant these two contact columns to the reader before upgrading. The Registered column shows yes when at least one contact for the endpoint has a future expiration at page load. See the fixture reader grants in tests/fixtures/02-tenants.sql. No schema changes are required. Keep Tailscale access rules restricted to the administration host; never use a public bind address for PostgreSQL. No PBX table migrations are provided. Never target framework migrations at the `asterisk` connection.
+The application requests read-only PostgreSQL sessions with a three-second statement timeout. This is a guardrail, not a substitute for database privileges: use a restricted role, never the PBX superuser. The root `compose.yml` includes a private interface publication while retaining loopback access. A restricted reader role must have CONNECT on the PBX database, USAGE on public, and column-level SELECT on only the inventory fields of ps_endpoints, ps_auths, ps_aors, and ps_contacts (endpoint and expiration_time only). Existing installations must grant these two contact columns to the reader before upgrading. The Registered column shows yes when at least one contact for the endpoint has a future expiration at page load. See the fixture reader grants in tests/fixtures/02-tenants.sql. No schema changes are required. Keep Tailscale access rules restricted to the administration host; never use a public bind address for PostgreSQL. No PBX table migrations are provided. Never target framework migrations at the `asterisk` connection.
 
 Health endpoint `/up` checks application bootstrap and the application migration table. It does not connect to the PBX, so a PBX outage does not prevent administrator login. Detailed connection status requires authentication.
 
@@ -72,13 +72,13 @@ The commands use hidden password prompts. To grant an existing account another t
 
 ## PBX-side private publication
 
-On the PBX host, set `PBX_PRIVATE_BIND_ADDRESS` to its Tailscale IPv4 address in the ignored root `.env`. Then use both Compose files:
+On the PBX host, set `PBX_PRIVATE_BIND_ADDRESS` to its Tailscale IPv4 address in the ignored root `.env`. Run from the repository root.
 
 ```sh
-docker compose -f docker-compose.yml -f docker-compose.remote.yml up -d --no-deps postgres
+docker compose up -d --no-deps postgres
 ```
 
-This can recreate PostgreSQL; Asterisk's existing loopback publication is retained. Continue using both files for subsequent PBX Compose operations so the private publication remains configured. Existing PostgreSQL host authentication rules must permit the restricted reader role. Firewall and tailnet access policies are managed separately. The frontend's REALTIME_DB_HOST should be this private IP or a DNS name resolving to it. Tailnet access from a second machine must be validated from that machine; local connectivity does not establish its access rights.
+This can recreate PostgreSQL; Asterisk's existing loopback publication is retained. Existing PostgreSQL host authentication rules must permit the restricted reader role. Firewall and tailnet access policies are managed separately. The frontend's REALTIME_DB_HOST should be this private IP or a DNS name resolving to it. Tailnet access from a second machine must be validated from that machine; local connectivity does not establish its access rights.
 
 ## Remaining phases
 
