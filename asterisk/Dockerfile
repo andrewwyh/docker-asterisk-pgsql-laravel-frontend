@@ -68,6 +68,7 @@ RUN menuselect/menuselect \
     --enable res_pjsip_registrar \
     --enable res_pjsip_session \
     --enable res_config_pgsql \
+    --enable cdr_csv \
     --enable pbx_config \
     --enable pbx_realtime \
     menuselect.makeopts

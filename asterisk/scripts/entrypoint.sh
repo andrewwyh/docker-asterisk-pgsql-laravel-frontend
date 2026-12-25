@@ -27,6 +27,8 @@ case "$public" in
     *[!a-zA-Z0-9.:-]*) echo "Invalid PBX_PUBLIC_ADDRESS" >&2; exit 1 ;;
 esac
 
+mkdir -p /var/log/asterisk/cdr-csv
+
 {
     printf '[transport-udp]\ntype=transport\nprotocol=udp\nbind=0.0.0.0:%s\n' "$port"
     if [ -n "$public" ]; then

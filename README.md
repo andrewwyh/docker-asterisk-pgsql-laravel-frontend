@@ -82,6 +82,37 @@ docker compose logs --tail=80 postgres asterisk
 docker compose exec -T asterisk asterisk -rx 'realtime show pgsql status'
 ```
 
+### Asterisk security logs and CDR
+
+The Asterisk service exposes its logs on the host under `data/asterisk/log/`.
+
+- `security.log` contains Asterisk security events, including PJSIP authentication failures for later Fail2ban integration.
+- `cdr-csv/Master.csv` contains CSV call detail records from all contexts, including unanswered and congested calls.
+- `messages.log` contains the configured general notice, warning, and error messages.
+
+The `asterisk-log-rotate` service makes a UTC-dated copy of each active log and
+the CDR file once per month, then truncates the active file. Archives are kept
+indefinitely. The service is started with the main stack and writes archives
+beside the active files, for example `security.log.2026-12`.
+
+To verify the outputs after startup:
+
+```sh
+docker compose exec -T asterisk asterisk -rx 'logger show channels'
+find data/asterisk/log -maxdepth 2 -type f -print
+```
+
+### Fail2ban
+
+The `fail2ban` service monitors `data/asterisk/log/security.log` for failed
+PJSIP security events and applies temporary nftables bans to UDP port 5061.
+It uses Fail2ban's default ban time and retry thresholds. Ban state is kept in
+`data/fail2ban/` so a container restart does not discard the current ban list.
+
+The service requires host networking and `NET_ADMIN`/`NET_RAW` capabilities so
+its nftables action can update the host firewall. If `PJSIP_PORT` is changed
+from the default 5061, update `fail2ban/jail.local` to match.
+
 The host bind mount hides the XML documentation installed in the image. The `docker run` command copies it from the built image into the mounted directory so Stasis can start. Use the image tag matching `ASTERISK_VERSION`. If Asterisk is already restarting with `Stasis initialization failed` and missing XML documentation messages, run the same copy command from the repo root, then run `docker compose restart asterisk`. Repeat the copy after rebuilding with a new Asterisk version. [Asterisk XML documentation loader](https://github.com/asterisk/asterisk/blob/22.11.0/main/xmldoc.c)
 
 PostgreSQL initializes the Realtime schema and creates test routes `200` (echo) and `201` (playback) in `default` and `abc` on the first start with an empty data directory. Create or restore SIP accounts before registering phones.
